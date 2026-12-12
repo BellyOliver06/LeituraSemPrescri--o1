@@ -106,6 +106,11 @@ document.addEventListener('DOMContentLoaded', () => {
       textoPrincipal = 'CONTRAINDICADO';
       textoComplementar = 'Não recomendo!';
       icone = '✕';
+    } else if (tipo === 'NÃO PRESCRITO' || tipo === 'NAO PRESCRITO') {
+      classeCss = 'carimbo-contraindicado';
+      textoPrincipal = 'NÃO PRESCRITO';
+      textoComplementar = 'Não recomendo!';
+      icone = '✕';
     } else {
       return '';
     }
@@ -281,29 +286,59 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
     };
 
-    const renderSecaoSeHouver = (titulo, conteudo, classeExtra = '', icone = '💊') => {
+    const renderSecaoSeHouver = (titulo, conteudo, classeExtra = '', icone = '💊', opcoes = {}) => {
       if (!conteudo) return '';
       let corpoHtml = '';
       if (Array.isArray(conteudo)) {
         if (conteudo.length === 0) return '';
-        // Suporte para itens de lista simples ou grupos de tópicos com subtítulo
-        corpoHtml = `<ul class="ficha-list-items">${conteudo.map(item => {
-          if (typeof item === 'object' && item !== null && item.grupo) {
-            return `<li><strong>${item.grupo}:</strong> ${Array.isArray(item.itens) ? item.itens.join(', ') : item.itens}</li>`;
-          }
-          return `<li>${item}</li>`;
-        }).join('')}</ul>`;
+        const temGrupos = conteudo.some(item => typeof item === 'object' && item !== null && item.grupo);
+        if (temGrupos) {
+          corpoHtml = conteudo.map(item => {
+            if (typeof item === 'object' && item !== null && item.grupo) {
+              const listaItens = Array.isArray(item.itens)
+                ? `<ul class="ficha-list-items">${item.itens.map(sub => `<li>${sub}</li>`).join('')}</ul>`
+                : `<p>${item.itens}</p>`;
+              return `
+                <div class="ficha-subgroup-block">
+                  <h5 class="ficha-subgroup-title">${item.grupo}</h5>
+                  ${listaItens}
+                </div>
+              `;
+            }
+            return `<ul class="ficha-list-items"><li>${item}</li></ul>`;
+          }).join('');
+        } else {
+          corpoHtml = `<ul class="ficha-list-items">${conteudo.map(item => `<li>${item}</li>`).join('')}</ul>`;
+        }
       } else if (typeof conteudo === 'string') {
         if (conteudo.trim() === '') return '';
         corpoHtml = `<p>${conteudo.replace(/\n\n/g, '</p><p>')}</p>`;
       }
+
+      const subtituloHtml = opcoes.subtitulo ? `<p class="ficha-section-subtitle">${opcoes.subtitulo}</p>` : '';
+      const observacaoHtml = opcoes.observacao ? `
+        <div class="ficha-pharmacist-note">
+          <strong>Observação da farmacêutica:</strong> ${opcoes.observacao}
+        </div>
+      ` : '';
+      const avisoHtml = opcoes.aviso ? `
+        <div class="ficha-important-warning">
+          <strong>Aviso importante:</strong> ${opcoes.aviso}
+        </div>
+      ` : '';
+
       return `
         <div class="ficha-section-block ${classeExtra}">
           <div class="ficha-block-header">
             <span class="ficha-block-icon">${icone}</span>
             <h4>${titulo}</h4>
           </div>
-          <div class="ficha-block-content">${corpoHtml}</div>
+          <div class="ficha-block-content">
+            ${subtituloHtml}
+            ${corpoHtml}
+            ${observacaoHtml}
+            ${avisoHtml}
+          </div>
         </div>
       `;
     };
@@ -337,7 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="effect-badge badge-observed">OBSERVADO</span>
               <h5 class="effect-name">${e.nome}</h5>
             </div>
-            <p class="effect-desc">${e.descricao}</p>
+            ${e.descricao ? `<p class="effect-desc">${e.descricao}</p>` : ''}
           </div>
         `).join('');
 
@@ -359,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="effect-badge badge-possible">POSSÍVEL</span>
               <h5 class="effect-name">${e.nome}</h5>
             </div>
-            <p class="effect-desc">${e.descricao}</p>
+            ${e.descricao ? `<p class="effect-desc">${e.descricao}</p>` : ''}
           </div>
         `).join('');
 
@@ -374,12 +409,29 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
       }
 
+      const reacaoGraveHtml = livro.reacaoAdversaGrave ? `
+        <div class="effects-severe-box">
+          <strong>Reação adversa grave:</strong>
+          <p>${livro.reacaoAdversaGrave}</p>
+        </div>
+      ` : '';
+
+      const relatoPacienteHtml = livro.relatoPaciente ? `
+        <div class="effects-patient-quote font-hand">
+          <strong>Relato da paciente:</strong> "${livro.relatoPaciente}"
+        </div>
+      ` : '';
+
       // Observação clínica complementar, se houver
       const obsClinicaHtml = livro.observacaoClinica ? `
         <div class="effects-clinical-note font-hand">
           <strong>Nota de Prontuário:</strong> "${livro.observacaoClinica}"
         </div>
       ` : '';
+
+      const efeitosIntro = livro.efeitosSubtitulo
+        ? livro.efeitosSubtitulo
+        : 'Reações emocionais, comportamentais e cognitivas desencadeadas pelo contato com a substância literária. Consulte os registros antes de iniciar o tratamento:';
 
       efeitosAdversosHtml = `
         <div class="ficha-section-block block-efeitos-adversos">
@@ -388,11 +440,54 @@ document.addEventListener('DOMContentLoaded', () => {
             <h4>Efeitos Adversos Literários</h4>
           </div>
           <div class="ficha-block-content">
-            <p class="effects-intro-text">
-              Reações emocionais, comportamentais e cognitivas desencadeadas pelo contato com a substância literária. Consulte os registros antes de iniciar o tratamento:
-            </p>
+            <p class="effects-intro-text">${efeitosIntro}</p>
             ${categoriasHtml}
+            ${reacaoGraveHtml}
+            ${relatoPacienteHtml}
             ${obsClinicaHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // Carimbos complementares, se cadastrados
+    const carimbosExtrasHtml = Array.isArray(livro.carimbosComplementares) && livro.carimbosComplementares.length > 0
+      ? `<div class="stamp-extras-row">${livro.carimbosComplementares.map(c => `<span class="stamp-extra-chip">${c}</span>`).join('')}</div>`
+      : '';
+
+    // Formatar veredito (suporta um parágrafo em destaque ou múltiplos parágrafos)
+    let vereditoBodyHtml = '';
+    if (livro.veredito) {
+      const paragrafosVeredito = livro.veredito.split('\n\n');
+      if (paragrafosVeredito.length === 1) {
+        vereditoBodyHtml = `<p class="font-hand veredito-text">"${livro.veredito}"</p>`;
+      } else {
+        vereditoBodyHtml = paragrafosVeredito.map(p => `<p class="veredito-paragraph">${p}</p>`).join('');
+      }
+    }
+
+    // Informações complementares, se cadastradas
+    let infoComplementaresHtml = '';
+    if (livro.informacoesComplementares) {
+      const ic = livro.informacoesComplementares;
+      const camposHtml = Array.isArray(ic.campos)
+        ? ic.campos.map(c => `
+            <div class="ficha-extra-cell">
+              <span class="ficha-extra-label">${c.label}</span>
+              <span class="ficha-extra-value">${c.valor}</span>
+            </div>
+          `).join('')
+        : '';
+      const obsHtml = ic.observacao ? `<p class="ficha-extra-obs">${ic.observacao}</p>` : '';
+      infoComplementaresHtml = `
+        <div class="ficha-section-block block-info-complementares">
+          <div class="ficha-block-header">
+            <span class="ficha-block-icon">📋</span>
+            <h4>Informações Complementares do Prontuário</h4>
+          </div>
+          <div class="ficha-block-content">
+            <div class="ficha-extra-grid">${camposHtml}</div>
+            ${obsHtml}
           </div>
         </div>
       `;
@@ -477,10 +572,16 @@ document.addEventListener('DOMContentLoaded', () => {
             `}
 
             <!-- Indicações -->
-            ${renderSecaoSeHouver('Indicações Literárias', livro.indicacoes, 'block-indicacoes', '✓')}
+            ${renderSecaoSeHouver('Indicações Literárias', livro.indicacoes, 'block-indicacoes', '✓', {
+              subtitulo: livro.indicacoesSubtitulo,
+              observacao: livro.observacaoIndicacoes
+            })}
 
             <!-- Contraindicações e Efeitos Adversos -->
-            ${renderSecaoSeHouver('Contraindicações & Avisos de Conteúdo', livro.contraindicacoes, 'block-contraindicacoes', '⚠️')}
+            ${renderSecaoSeHouver('Contraindicações & Avisos de Conteúdo', livro.contraindicacoes, 'block-contraindicacoes', '⚠️', {
+              subtitulo: livro.contraindicacoesSubtitulo,
+              aviso: livro.avisoContraindicacoes
+            })}
 
             <!-- Posologia Literária (Opinião Pessoal) -->
             ${posologiaHtml ? `
@@ -498,15 +599,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
             <!-- Veredito & Carimbo Oficial LSP -->
             <div class="ficha-veredito-wrapper">
-              ${livro.carimbo ? renderCarimbo(livro.carimbo, 'ficha') : ''}
+              <div class="stamps-cluster">
+                ${livro.carimbo ? renderCarimbo(livro.carimbo, 'ficha') : ''}
+                ${carimbosExtrasHtml}
+              </div>
               ${livro.veredito ? `
                 <div class="ficha-veredito-box">
                   <div class="veredito-badge">VEREDITO FINAL LSP</div>
-                  <p class="font-hand veredito-text">"${livro.veredito}"</p>
+                  ${vereditoBodyHtml}
                   <div class="veredito-signature">— Isabelly • Leitura Sem Prescrição ♡</div>
                 </div>
               ` : ''}
             </div>
+
+            <!-- Informações Complementares -->
+            ${infoComplementaresHtml}
           </div>
         </div>
       </div>
